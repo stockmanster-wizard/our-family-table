@@ -1,0 +1,46 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body {
+    overflow-x: hidden;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Playfair Display', Lora, Georgia, serif;
+  }
+}
+
+/* Archival heirloom photo frame — preserves aspect ratio without cropping */
+.photo-frame {
+  background: linear-gradient(145deg, #F3ECE1 0%, #ECE2D2 100%);
+}
+
+.dark .photo-frame {
+  background: linear-gradient(145deg, #2A241F 0%, #201B17 100%);
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(138, 121, 111, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(184, 93, 59, 0.55);
+}
