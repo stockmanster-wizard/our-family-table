@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Camera, UtensilsCrossed } from 'lucide-react';
-import type { ScrapbookEntry } from '../types/cookbook';
+import type { CookbookOverview, ScrapbookEntry } from '../types/cookbook';
 import { ScrapbookLightbox } from './ScrapbookLightbox';
 
 interface ScrapbookGalleryProps {
+  overview: CookbookOverview;
   entries: ScrapbookEntry[];
   onOpenRecipeByFilename: (filename: string, folder: 'Recipes' | 'Tips') => void;
 }
@@ -76,6 +77,7 @@ function distributeToColumns(
 }
 
 export function ScrapbookGallery({
+  overview,
   entries,
   onOpenRecipeByFilename,
 }: ScrapbookGalleryProps) {
@@ -111,13 +113,13 @@ export function ScrapbookGallery({
         <div>
           <div className="inline-flex items-center gap-1.5 rounded-full bg-terracotta-light px-3 py-1 text-xs font-bold uppercase tracking-wider text-terracotta dark:bg-terracotta/25 dark:text-[#F09A79]">
             <Camera className="h-3.5 w-3.5" />
-            <span>Photo Scrapbook</span>
+            <span>{overview.scrapbookBadge}</span>
           </div>
           <h1 className="mt-3 font-serif text-3xl font-bold text-espresso dark:text-[#FFF8EE] sm:text-4xl">
-            Around the Table Over the Years
+            {overview.scrapbookHeading}
           </h1>
           <p className="mt-2 font-editorial text-sm text-espresso-muted dark:text-[#CFC3B8] sm:text-base">
-            Photos from the kitchen, birthday cakes, and family dinners over the years.
+            {overview.scrapbookDescription}
           </p>
         </div>
 

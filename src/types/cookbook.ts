@@ -68,9 +68,54 @@ export interface ScrapbookEntry {
   }>;
 }
 
+export interface GlossaryTermEntry {
+  term: string;
+  matchers: string[];
+  definition: string;
+}
+
+export interface LetterFromDad {
+  paragraphs: string[];
+  signoff: string;
+}
+
+export type PrintChapterItem =
+  | { kind: 'doc'; target: string }
+  | { kind: 'combined'; targets: string[] }
+  | { kind: 'glossary' }
+  | { kind: 'photo'; asset: string; caption?: string };
+
+export interface PrintChapter {
+  partNumber: string;
+  title: string;
+  dividerPhoto: string;
+  dividerCaption?: string;
+  items: PrintChapterItem[];
+}
+
+export interface CookbookOverview {
+  title: string;
+  kicker: string;
+  subtitle: string;
+  webIntro: string;
+  coverDedication: string;
+  edition: string;
+  heroPhoto: string;
+  backCoverPhotos: string[];
+  wisdomBadge: string;
+  wisdomHeading: string;
+  scrapbookBadge: string;
+  scrapbookHeading: string;
+  scrapbookDescription: string;
+  letterFromDad: LetterFromDad;
+  chapters: PrintChapter[];
+  glossary: GlossaryTermEntry[];
+}
+
 export interface CookbookPayload {
   vaultPath: string;
   lastLoaded: string;
+  overview: CookbookOverview;
   recipes: RecipeDoc[];
   tips: RecipeDoc[];
   assets: string[];

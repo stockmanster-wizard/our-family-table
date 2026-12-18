@@ -14,6 +14,45 @@ const SYNC_TARGETS = [
   { folder: 'Assets', ext: '.png' },
 ];
 
+const SYNC_ROOT_FILES = ['Cookbook Overview.md'];
+
+function syncRootFile(filename) {
+  const srcPath = path.join(LOCAL_VAULT_ROOT, filename);
+  const destPath = path.join(DEST_ROOT, filename);
+
+  if (!fs.existsSync(srcPath) || !fs.statSync(srcPath).isFile()) {
+    return { exists: false, copied: false };
+  }
+
+  fs.mkdirSync(DEST_ROOT, { recursive: true });
+  const srcStat = fs.statSync(srcPath);
+  let needsCopy = true;
+
+  if (fs.existsSync(destPath)) {
+    const destStat = fs.statSync(destPath);
+    if (
+      destStat.isFile() &&
+      destStat.size === srcStat.size &&
+      Math.abs(destStat.mtimeMs - srcStat.mtimeMs) < 1000
+    ) {
+      needsCopy = false;
+    }
+  }
+
+  if (needsCopy) {
+    fs.copyFileSync(srcPath, destPath);
+    fs.chmodSync(destPath, 0o644);
+    fs.utimesSync(destPath, srcStat.atime, srcStat.mtime);
+  } else {
+    const mode = fs.statSync(destPath).mode & 0o777;
+    if (mode !== 0o644) {
+      fs.chmodSync(destPath, 0o644);
+    }
+  }
+
+  return { exists: true, copied: needsCopy };
+}
+
 function syncFolder(folder, ext) {
   const srcDir = path.join(LOCAL_VAULT_ROOT, folder);
   const destDir = path.join(DEST_ROOT, folder);
@@ -96,6 +135,13 @@ function main() {
     const stats = syncFolder(folder, ext);
     return `${folder}: ${stats.total} (${stats.copied} updated${stats.removed ? `, ${stats.removed} removed` : ''})`;
   });
+
+  for (const rootFile of SYNC_ROOT_FILES) {
+    const stats = syncRootFile(rootFile);
+    if (stats.exists) {
+      summary.push(`${rootFile}: 1 (${stats.copied ? '1 updated' : '0 updated'})`);
+    }
+  }
 
   console.log(`[sync-cookbook] Synced from ${LOCAL_VAULT_ROOT} -> ${DEST_ROOT}`);
   console.log(`[sync-cookbook] ${summary.join(' | ')}`);

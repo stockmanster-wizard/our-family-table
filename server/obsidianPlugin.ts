@@ -8,6 +8,7 @@ import {
   type ParsedDocument,
   type RecipeWritePayload,
 } from './markdownParser';
+import { loadCookbookOverview } from './overviewParser';
 
 const LOCAL_OBSIDIAN_VAULT = '/Users/davidstockman/Documents/Synced/Cookbook';
 
@@ -342,10 +343,12 @@ function buildCookbookPayload() {
   const recipes = readFolderDocs(RECIPES_DIR, 'Recipes', assetSet);
   const tips = readFolderDocs(TIPS_DIR, 'Tips', assetSet);
   const scrapbook = buildScrapbook(assets, recipes, tips);
+  const overview = loadCookbookOverview(VAULT_ROOT);
 
   return {
     vaultPath: VAULT_ROOT,
     lastLoaded: new Date().toISOString(),
+    overview,
     recipes,
     tips,
     assets,

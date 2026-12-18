@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { isCookableRecipe, type ActiveTab, type RecipeDoc } from './types/cookbook';
 import { useCookbook } from './services/cookbookApi';
+import { setActiveGlossary } from './utils/markdownInline';
 import { HeaderNav } from './components/HeaderNav';
 import { RecipeBrowser } from './components/RecipeBrowser';
 import { RecipeDetail } from './components/RecipeDetail';
@@ -31,6 +32,18 @@ export function App() {
       // Ignore storage errors
     }
   }, [darkMode]);
+
+  const cookbookTitle = data?.overview.title || 'Our Family Table';
+
+  useMemo(() => {
+    if (data?.overview.glossary) {
+      setActiveGlossary(data.overview.glossary);
+    }
+  }, [data?.overview.glossary]);
+
+  useEffect(() => {
+    document.title = cookbookTitle;
+  }, [cookbookTitle]);
 
   const cookableRecipes = useMemo(
     () => (data ? data.recipes.filter(isCookableRecipe) : []),
@@ -82,6 +95,7 @@ export function App() {
   return (
     <div className="min-h-screen bg-paper text-espresso transition-colors duration-200 dark:bg-charcoal dark:text-[#FAF3E8]">
       <HeaderNav
+        title={cookbookTitle}
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
         darkMode={darkMode}
@@ -94,7 +108,7 @@ export function App() {
           <div className="flex flex-col items-center justify-center py-28 text-center">
             <RefreshCw className="h-8 w-8 animate-spin text-terracotta" />
             <p className="mt-4 font-serif text-xl font-semibold">
-              Opening Our Family Table...
+              Opening {cookbookTitle}...
             </p>
             <p className="mt-1 text-sm text-espresso-muted dark:text-[#BFB3A8]">
               Loading family recipes and kitchen memories...
@@ -127,14 +141,16 @@ export function App() {
               />
             ) : activeTab === 'recipes' ? (
               <RecipeBrowser
+                overview={data.overview}
                 recipes={cookableRecipes}
                 onSelectRecipe={handleOpenRecipe}
                 onOpenScrapbook={() => handleSelectTab('scrapbook')}
               />
             ) : activeTab === 'wisdom' ? (
-              <WisdomHub recipes={data.recipes} tips={data.tips} />
+              <WisdomHub overview={data.overview} recipes={data.recipes} tips={data.tips} />
             ) : (
               <ScrapbookGallery
+                overview={data.overview}
                 entries={data.scrapbook}
                 onOpenRecipeByFilename={handleOpenRecipeByFilename}
               />
@@ -144,7 +160,7 @@ export function App() {
       </main>
 
       <footer className="border-t border-paper-border/80 py-6 text-center text-xs text-espresso-soft dark:border-charcoal-border dark:text-[#96897E]">
-        Our Family Table · {cookableRecipes.length} family recipes and {data?.assets.length ?? 0}{' '}
+        {cookbookTitle} · {cookableRecipes.length} family recipes and {data?.assets.length ?? 0}{' '}
         kitchen photos
       </footer>
     </div>
