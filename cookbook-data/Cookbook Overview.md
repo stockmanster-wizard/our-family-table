@@ -32,7 +32,6 @@ Now that you kids are moving out and cooking on your own I wanted you to have th
 - [[Dad's Kitchen Rules & Wisdom]]
 - [[Pantry Staples & Knife Basics]]
 - [Glossary Page]
-- ![[Assets/boys-crepes-bathrobes.png]]
 
 ### Part II: Breakfast & Brunch
 ![[Assets/family-kitchen-table.png]]

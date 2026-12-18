@@ -486,11 +486,23 @@ function parseMarkdownDoc(filePath, folder) {
     ? ingredientsSec.heading.replace(/^[\p{Emoji}\p{Extended_Pictographic}\uFE0F\s]+/u, '').trim()
     : 'Ingredients';
 
-  // Valid dish photo ONLY from frontmatter photo (preferred) or image (fallback)
-  const fmPhoto = typeof fields.photo === 'string' ? fields.photo.trim() : '';
+  // Collect distinct valid dish photos from frontmatter: `image` first (top), then `photo` (bottom)
   const fmImage = typeof fields.image === 'string' ? fields.image.trim() : '';
-  const resolvedPhoto = resolvePrintAsset(fmPhoto) || resolvePrintAsset(fmImage) || null;
-  const resolvedPhotoFilename = extractAssetFilename(fmPhoto || fmImage);
+  const fmPhoto = typeof fields.photo === 'string' ? fields.photo.trim() : '';
+  const photos = [];
+  const seenAssets = new Set();
+  for (const ref of [fmImage, fmPhoto]) {
+    const asset = resolvePrintAsset(ref);
+    if (asset && !seenAssets.has(asset)) {
+      seenAssets.add(asset);
+      photos.push({
+        asset,
+        filename: extractAssetFilename(ref),
+      });
+    }
+  }
+  const resolvedPhoto = photos[0]?.asset || null;
+  const resolvedPhotoFilename = photos[0]?.filename || '';
 
   return {
     filename,
@@ -500,6 +512,7 @@ function parseMarkdownDoc(filePath, folder) {
     cookTime: typeof fields.cook_time === 'string' ? fields.cook_time : '',
     yieldText: typeof fields.yield === 'string' ? fields.yield : '',
     source: typeof fields.source === 'string' ? fields.source : '',
+    photos,
     photoAsset: resolvedPhoto,
     photoFilename: resolvedPhotoFilename,
     storyParagraphs,
@@ -609,7 +622,7 @@ function renderInstructionsHtml(steps) {
   return parts.join('\n');
 }
 
-function renderRecipePageBody(doc, chapter, memoryCaptions) {
+function renderRecipePageBody(doc, chapter) {
   const id = slugify(doc.title);
   const kicker = `${chapter.partNumber} · ${chapter.title}`;
 
@@ -629,18 +642,10 @@ function renderRecipePageBody(doc, chapter, memoryCaptions) {
   );
   const storyChars = doc.storyParagraphs.reduce((acc, p) => acc + p.length, 0);
   const notesChars = doc.notes.reduce((acc, n) => acc + n.length, 0);
-
-  let layoutClass = 'layout-no-photo';
-  if (doc.photoAsset) {
-    const isCompact =
-      ingredientCount <= 13 &&
-      instructionChars < 1350 &&
-      storyChars + instructionChars + notesChars < 2450;
-    layoutClass = isCompact ? 'layout-photo-after-recipe' : 'layout-photo-top-right';
-  }
-
-  const caption = doc.photoFilename ? memoryCaptions.get(doc.photoFilename) || '' : '';
-  const photoCaptionHtml = caption ? `\n      <div class="photo-caption">${escapeHtml(caption)}</div>` : '';
+  const isDense =
+    ingredientCount >= 18 ||
+    instructionChars >= 2100 ||
+    storyChars + instructionChars + notesChars >= 3100;
 
   const storyHtml =
     doc.storyParagraphs.length > 0
@@ -650,19 +655,11 @@ function renderRecipePageBody(doc, chapter, memoryCaptions) {
     </div>`
       : '';
 
-  let heroHtml = '';
-  if (layoutClass === 'layout-photo-top-right') {
-    heroHtml = `<div class="hero-row">
+  const heroHtml = storyHtml
+    ? `<div class="hero-row story-only-hero">
     ${storyHtml}
-    <div class="photo-card">
-      <img src="${escapeHtml(doc.photoAsset)}" alt="${escapeHtml(doc.title)}">${photoCaptionHtml}
-    </div>
-  </div>`;
-  } else if (storyHtml) {
-    heroHtml = `<div class="hero-row story-only-hero">
-    ${storyHtml}
-  </div>`;
-  }
+  </div>`
+    : '';
 
   const notesHtml =
     doc.notes.length > 0
@@ -671,23 +668,10 @@ function renderRecipePageBody(doc, chapter, memoryCaptions) {
           .join('\n')}\n</ul></div>`
       : '';
 
-  let afterPhotoHtml = '';
-  if (layoutClass === 'layout-photo-after-recipe') {
-    // Dynamically cap bottom photo height based on text density so page never overflows 1 sheet
-    const densityScore = ingredientCount * 16 + Math.ceil(instructionChars / 65) * 14 + Math.ceil(storyChars / 85) * 14;
-    const maxImgHeight = Math.max(200, Math.min(340, 560 - densityScore));
-    afterPhotoHtml = `
-  <div class="after-recipe-photo">
-    <div class="photo-card">
-      <img src="${escapeHtml(doc.photoAsset)}" alt="${escapeHtml(doc.title)}" style="max-height: ${maxImgHeight}px; width: auto; max-width: 100%;">${photoCaptionHtml}
-    </div>
-  </div>`;
-  }
-
   return {
     id,
     tocTitle: doc.title,
-    pageClasses: `recipe-page ${layoutClass}`,
+    pageClasses: `recipe-page layout-no-photo${isDense ? ' recipe-dense' : ''}`,
     innerHtml: `  <div class="page-header">
     <div class="part-kicker">${escapeHtml(kicker)}</div>
     <h1>${escapeHtml(doc.title)}</h1>
@@ -703,7 +687,51 @@ function renderRecipePageBody(doc, chapter, memoryCaptions) {
       ${renderInstructionsHtml(doc.instructions)}
       ${notesHtml}
     </div>
-  </div>${afterPhotoHtml}`,
+  </div>`,
+  };
+}
+
+function renderRecipeCompanionPhotoPage(doc, photoSide, memoryCaptions) {
+  const id = `${slugify(doc.title)}-photo`;
+  const labelText = photoSide === 'verso' ? `${doc.title} →` : `← ${doc.title}`;
+  const validPhotos = doc.photos.slice(0, 2);
+
+  if (validPhotos.length >= 2) {
+    const slotsHtml = validPhotos
+      .map(
+        (p) => `        <div class="stacked-photo-slot">
+          <img src="${escapeHtml(p.asset)}" alt="${escapeHtml(doc.title)}">
+        </div>`,
+      )
+      .join('\n');
+
+    return {
+      id,
+      pageClasses: 'photo-only-page recipe-companion-photo',
+      innerHtml: `  <div class="photo-only-frame">
+    <div class="photo-only-mat stacked-companion-mat">
+      <div class="stacked-photo-stack">
+${slotsHtml}
+      </div>
+      <div class="photo-companion-label">${escapeHtml(labelText)}</div>
+    </div>
+  </div>`,
+    };
+  }
+
+  const primary = validPhotos[0];
+  const caption = primary.filename ? memoryCaptions.get(primary.filename) || '' : '';
+  return {
+    id,
+    pageClasses: 'photo-only-page recipe-companion-photo',
+    innerHtml: `  <div class="photo-only-frame">
+    <div class="photo-only-mat">
+      <img src="${escapeHtml(primary.asset)}" alt="${escapeHtml(doc.title)}">${
+        caption ? `\n      <div class="photo-only-caption">${escapeHtml(caption)}</div>` : ''
+      }
+      <div class="photo-companion-label">${escapeHtml(labelText)}</div>
+    </div>
+  </div>`,
   };
 }
 
@@ -1797,6 +1825,122 @@ const INTERIOR_CSS = `  :root {
     margin: 0 auto;
   }
 
+  /* Spacious Typography for Clean Photo-Free Recipe Pages */
+  .recipe-page.layout-no-photo .page-header {
+    margin-bottom: 11px;
+    padding-bottom: 7px;
+  }
+  .recipe-page.layout-no-photo h1 {
+    font-size: 25px;
+    margin-bottom: 5px;
+  }
+  .recipe-page.layout-no-photo .meta-bar {
+    font-size: 11px;
+    padding: 4px 10px;
+  }
+  .recipe-page.layout-no-photo .hero-row {
+    margin-bottom: 13px;
+  }
+  .recipe-page.layout-no-photo .story-card {
+    padding: 10px 14px;
+    font-size: 11.6px;
+    line-height: 1.42;
+  }
+  .recipe-page.layout-no-photo .story-card p {
+    margin: 0 0 5px 0;
+  }
+  .recipe-page.layout-no-photo .story-label {
+    font-size: 10.5px;
+    margin-bottom: 4px;
+  }
+  .recipe-page.layout-no-photo .recipe-columns {
+    gap: 18px;
+  }
+  .recipe-page.layout-no-photo .col-ingredients {
+    padding: 10px 13px;
+  }
+  .recipe-page.layout-no-photo .col-ingredients h2,
+  .recipe-page.layout-no-photo .col-instructions h2 {
+    font-size: 13.5px;
+    margin: 0 0 6px 0;
+    padding-bottom: 3px;
+  }
+  .recipe-page.layout-no-photo .col-ingredients h3,
+  .recipe-page.layout-no-photo .col-instructions h3 {
+    font-size: 11.8px;
+    margin: 7px 0 3px 0;
+  }
+  .recipe-page.layout-no-photo .ingredient-list {
+    font-size: 11.2px;
+    line-height: 1.34;
+    margin: 0 0 5px 0;
+  }
+  .recipe-page.layout-no-photo .ingredient-list li {
+    margin-bottom: 3px;
+    gap: 6px;
+  }
+  .recipe-page.layout-no-photo .col-instructions {
+    font-size: 11.8px;
+    line-height: 1.42;
+  }
+  .recipe-page.layout-no-photo .instruction-list {
+    margin: 0 0 8px 0;
+    padding-left: 18px;
+  }
+  .recipe-page.layout-no-photo .instruction-list li {
+    margin-bottom: 5px;
+  }
+  .recipe-page.layout-no-photo .notes-box {
+    margin-top: 9px;
+    padding: 8px 11px;
+    font-size: 11px;
+    line-height: 1.36;
+  }
+  .recipe-page.layout-no-photo .notes-box li {
+    margin-bottom: 2.5px;
+  }
+
+  /* Gentle Density Adjustment for Extra-Long Single-Page Recipes */
+  .recipe-page.layout-no-photo.recipe-dense .page-header {
+    margin-bottom: 8px;
+    padding-bottom: 5px;
+  }
+  .recipe-page.layout-no-photo.recipe-dense h1 {
+    font-size: 23px;
+    margin-bottom: 4px;
+  }
+  .recipe-page.layout-no-photo.recipe-dense .hero-row {
+    margin-bottom: 9px;
+  }
+  .recipe-page.layout-no-photo.recipe-dense .story-card {
+    padding: 7px 11px;
+    font-size: 10.9px;
+    line-height: 1.34;
+  }
+  .recipe-page.layout-no-photo.recipe-dense .col-ingredients {
+    padding: 8px 11px;
+  }
+  .recipe-page.layout-no-photo.recipe-dense .ingredient-list {
+    font-size: 10.5px;
+    line-height: 1.25;
+  }
+  .recipe-page.layout-no-photo.recipe-dense .ingredient-list li {
+    margin-bottom: 1.8px;
+  }
+  .recipe-page.layout-no-photo.recipe-dense .col-instructions {
+    font-size: 11.1px;
+    line-height: 1.33;
+  }
+  .recipe-page.layout-no-photo.recipe-dense .instruction-list li {
+    margin-bottom: 3.5px;
+  }
+  .recipe-page.layout-no-photo.recipe-dense .notes-box {
+    margin-top: 6px;
+    padding: 6px 9px;
+    font-size: 10.4px;
+    line-height: 1.28;
+  }
+
   /* Full-Page Photo-Only Showcase Pages */
   .photo-only-page {
     justify-content: center;
@@ -1837,6 +1981,63 @@ const INTERIOR_CSS = `  :root {
     color: var(--muted);
     margin-top: 12px;
     text-align: center;
+  }
+
+  /* Full-Page Facing Dish Companion Photo Spreads */
+  .photo-only-page.recipe-companion-photo .photo-only-frame {
+    padding: 12px 16px;
+  }
+  .photo-only-page.recipe-companion-photo .photo-only-mat {
+    max-width: 96%;
+    padding: 20px 22px 16px 22px;
+  }
+  .photo-only-page.recipe-companion-photo .photo-only-mat > img {
+    max-height: 680px;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+  }
+  .photo-only-page.recipe-companion-photo .stacked-companion-mat {
+    padding: 18px 20px 14px 20px;
+    max-width: 96%;
+  }
+  .stacked-photo-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    width: 100%;
+  }
+  .stacked-photo-slot {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .stacked-photo-slot img {
+    max-height: 335px;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+    display: block;
+    border-radius: 2px;
+  }
+  .photo-companion-label {
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    width: 100%;
+    text-align: center;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
   }
 
   /* Print Rules: Lulu.com 8.5x11 US Letter Specification (0.55in Safety Margin + 0.70in Binding Gutter) */
@@ -1892,8 +2093,10 @@ function buildInteriorHtml(overview, docsMap, memoryCaptions) {
   const bodyPages = [];
   const tocGroups = [];
   const navChapters = [];
+  const facingSpreads = [];
 
   let pageNumber = 1; // Body starts on Physical Page 3 (Page 1, Recto)
+  let photoSpreadIndex = 0; // Alternates 0,2,4.. (Photo Left / Recipe Right) vs 1,3,5.. (Recipe Left / Photo Right)
 
   for (const chapter of overview.chapters) {
     const chapterId = slugify(`${chapter.partNumber}-${chapter.title}`);
@@ -1931,14 +2134,31 @@ function buildInteriorHtml(overview, docsMap, memoryCaptions) {
     });
     pageNumber += 1;
 
-    // 2. Chapter Items
-    for (const item of chapter.items) {
+    // 2. Classify Chapter Items into 1-page items vs 2-page Facing Photo+Recipe Spreads
+    const queue = chapter.items.map((item) => {
+      if (item.kind === 'doc') {
+        const doc = docsMap.get(normalizeLookupKey(item.target));
+        if (!doc) {
+          throw new Error(`Document target not found in vault: "${item.target}"`);
+        }
+        const lowerName = doc.filename.toLowerCase();
+        const isWisdom = lowerName.includes('wisdom');
+        const isPantry = lowerName.includes('pantry');
+        const isSpread = !isWisdom && !isPantry && doc.photos.length > 0;
+        return { item, doc, isWisdom, isPantry, isSpread };
+      }
+      return { item, doc: null, isWisdom: false, isPantry: false, isSpread: false };
+    });
+
+    const emitSingleEntry = (entry) => {
+      const { item, doc, isWisdom, isPantry } = entry;
+
       if (item.kind === 'glossary') {
         const rendered = renderGlossaryPage(overview.glossary, chapter);
         tocEntries.push({ id: rendered.id, title: rendered.tocTitle, pageNum: pageNumber, isDivider: false });
         bodyPages.push({ pageNumber, ...rendered });
         pageNumber += 1;
-        continue;
+        return;
       }
 
       if (item.kind === 'photo') {
@@ -1961,40 +2181,124 @@ function buildInteriorHtml(overview, docsMap, memoryCaptions) {
   </div>`,
         });
         pageNumber += 1;
-        continue;
+        return;
       }
 
       if (item.kind === 'combined') {
         const docs = item.targets.map((target) => {
-          const doc = docsMap.get(normalizeLookupKey(target));
-          if (!doc) throw new Error(`Combined recipe target not found in vault: "${target}"`);
-          return doc;
+          const d = docsMap.get(normalizeLookupKey(target));
+          if (!d) throw new Error(`Combined recipe target not found in vault: "${target}"`);
+          return d;
         });
         const rendered = renderCombinedBreakfastPage(docs, chapter);
         tocEntries.push({ id: rendered.id, title: rendered.tocTitle, pageNum: pageNumber, isDivider: false });
         bodyPages.push({ pageNumber, ...rendered });
         pageNumber += 1;
-        continue;
+        return;
       }
 
       if (item.kind === 'doc') {
-        const doc = docsMap.get(normalizeLookupKey(item.target));
-        if (!doc) {
-          throw new Error(`Document target not found in vault: "${item.target}"`);
-        }
-        const lowerName = doc.filename.toLowerCase();
         let rendered;
-        if (lowerName.includes('wisdom')) {
+        if (isWisdom) {
           rendered = renderWisdomDocPage(doc, chapter);
-        } else if (lowerName.includes('pantry')) {
+        } else if (isPantry) {
           rendered = renderPantryDocPage(doc, chapter);
         } else {
-          rendered = renderRecipePageBody(doc, chapter, memoryCaptions);
+          rendered = renderRecipePageBody(doc, chapter);
         }
         tocEntries.push({ id: rendered.id, title: rendered.tocTitle, pageNum: pageNumber, isDivider: false });
         bodyPages.push({ pageNumber, ...rendered });
         pageNumber += 1;
       }
+    };
+
+    // 3. Smart Chapter Ordering (Zero Blank Filler Pages unless no 1-page item remains)
+    while (queue.length > 0) {
+      if (!queue[0].isSpread) {
+        emitSingleEntry(queue.shift());
+        continue;
+      }
+
+      const nextPhysicalPage = 2 + pageNumber;
+      if (nextPhysicalPage % 2 === 1) {
+        // Currently on ODD (Recto / Right): pull up next 1-page item in this chapter so the 2-page spread starts on EVEN (Verso / Left)
+        const pullIdx = queue.findIndex((entry, idx) => idx > 0 && !entry.isSpread);
+        if (pullIdx !== -1) {
+          const [pulled] = queue.splice(pullIdx, 1);
+          emitSingleEntry(pulled);
+        } else {
+          bodyPages.push({
+            pageNumber,
+            id: `ornamental-blank-${pageNumber}`,
+            pageClasses: 'blank-page',
+            innerHtml: `  <div class="blank-page-inner">
+    <div class="blank-ornament">✦</div>
+    <div class="blank-caption">${escapeHtml(chapter.partNumber)} · ${escapeHtml(chapter.title)}</div>
+  </div>`,
+          });
+          pageNumber += 1;
+        }
+      }
+
+      // Now next physical page (2 + pageNumber) is guaranteed EVEN (Verso / Left)
+      const spreadEntry = queue.shift();
+      const { doc } = spreadEntry;
+      const spreadIndex = photoSpreadIndex;
+      const photoOnLeft = spreadIndex % 2 === 0;
+      photoSpreadIndex += 1;
+
+      const leftPhysicalPage = 2 + pageNumber;
+      const rightPhysicalPage = leftPhysicalPage + 1;
+      const recipeRendered = renderRecipePageBody(doc, chapter);
+      const photoRendered = renderRecipeCompanionPhotoPage(
+        doc,
+        photoOnLeft ? 'verso' : 'recto',
+        memoryCaptions,
+      );
+
+      let photoPageNum;
+      let recipePageNum;
+
+      if (photoOnLeft) {
+        photoPageNum = pageNumber;
+        bodyPages.push({ pageNumber, ...photoRendered });
+        pageNumber += 1;
+
+        recipePageNum = pageNumber;
+        tocEntries.push({
+          id: recipeRendered.id,
+          title: recipeRendered.tocTitle,
+          pageNum: recipePageNum,
+          isDivider: false,
+        });
+        bodyPages.push({ pageNumber, ...recipeRendered });
+        pageNumber += 1;
+      } else {
+        recipePageNum = pageNumber;
+        tocEntries.push({
+          id: recipeRendered.id,
+          title: recipeRendered.tocTitle,
+          pageNum: recipePageNum,
+          isDivider: false,
+        });
+        bodyPages.push({ pageNumber, ...recipeRendered });
+        pageNumber += 1;
+
+        photoPageNum = pageNumber;
+        bodyPages.push({ pageNumber, ...photoRendered });
+        pageNumber += 1;
+      }
+
+      facingSpreads.push({
+        spreadIndex,
+        title: doc.title,
+        photoCount: Math.min(2, doc.photos.length),
+        photoOnLeft,
+        leftPhysicalPage,
+        rightPhysicalPage,
+        photoPageNum,
+        recipePageNum,
+      });
     }
 
     tocGroups.push({
@@ -2123,7 +2427,7 @@ ${renderedBodyPages}${trailingBlankHtml}
 </html>
 `;
 
-  return { html, totalPhysicalPages };
+  return { html, totalPhysicalPages, facingSpreads, tocGroups };
 }
 
 // ---------------------------------------------------------------------------
@@ -2178,6 +2482,62 @@ function verifyRectoVersoAlternation(interiorHtml, expectedTotalPages) {
   return errors;
 }
 
+function verifyFacingSpreadsAndToc(facingSpreads, tocGroups, interiorHtml) {
+  const errors = [];
+
+  // 1. Verify every photo-recipe facing spread is (Even Verso Left, Odd Recto Right) and alternates
+  facingSpreads.forEach((s, idx) => {
+    if (s.leftPhysicalPage % 2 !== 0) {
+      errors.push(
+        `Spread "${s.title}" starts on ODD physical page ${s.leftPhysicalPage} (must be EVEN / Verso Left)`,
+      );
+    }
+    if (s.rightPhysicalPage !== s.leftPhysicalPage + 1) {
+      errors.push(
+        `Spread "${s.title}" pages are not consecutive: ${s.leftPhysicalPage}–${s.rightPhysicalPage}`,
+      );
+    }
+    const expectedPhotoOnLeft = idx % 2 === 0;
+    if (s.photoOnLeft !== expectedPhotoOnLeft) {
+      errors.push(
+        `Spread #${idx} "${s.title}" expected photoOnLeft=${expectedPhotoOnLeft}, got ${s.photoOnLeft}`,
+      );
+    }
+  });
+
+  // 2. Verify no cookable recipe page (layout-no-photo) contains any inline <img>
+  const sectionRegex = /<section\s+class="book-page\s+([^"]+)"\s+id="([^"]+)">([\s\S]*?)<\/section>/g;
+  const pageById = new Map();
+  let physicalIdx = 0;
+  for (const m of interiorHtml.matchAll(sectionRegex)) {
+    physicalIdx += 1;
+    const classes = m[1];
+    const id = m[2];
+    const content = m[3];
+    pageById.set(id, { physicalPage: physicalIdx, bodyPage: physicalIdx - 2, classes });
+
+    if (/\blayout-no-photo\b/.test(classes) && /<img\b/i.test(content)) {
+      errors.push(`Recipe page "#${id}" (physical ${physicalIdx}) still contains an inline <img>`);
+    }
+  }
+
+  // 3. Verify every TOC entry points to the exact body page number of its target section
+  for (const group of tocGroups) {
+    for (const entry of group.entries) {
+      const target = pageById.get(entry.id);
+      if (!target) {
+        errors.push(`TOC entry "${entry.title}" (#${entry.id}) not found in rendered HTML`);
+      } else if (target.bodyPage !== entry.pageNum) {
+        errors.push(
+          `TOC mismatch for "${entry.title}": TOC says page ${entry.pageNum}, actual body page is ${target.bodyPage}`,
+        );
+      }
+    }
+  }
+
+  return errors;
+}
+
 function countPdfPages(pdfPath) {
   const buf = fs.readFileSync(pdfPath);
   const text = buf.toString('latin1');
@@ -2219,7 +2579,7 @@ function main() {
   const memoryCaptions = loadMemoryCaptions();
 
   const coverHtml = buildCoverHtml(overview);
-  const { html: interiorHtml, totalPhysicalPages } = buildInteriorHtml(
+  const { html: interiorHtml, totalPhysicalPages, facingSpreads, tocGroups } = buildInteriorHtml(
     overview,
     docsMap,
     memoryCaptions,
@@ -2232,7 +2592,13 @@ function main() {
   const coverCheck = verifyGeneratedHtml(coverHtml, 'Cover HTML');
   const interiorCheck = verifyGeneratedHtml(interiorHtml, 'Interior HTML');
   const alternationErrors = verifyRectoVersoAlternation(interiorHtml, totalPhysicalPages);
-  const allErrors = [...coverCheck.errors, ...interiorCheck.errors, ...alternationErrors];
+  const spreadTocErrors = verifyFacingSpreadsAndToc(facingSpreads, tocGroups, interiorHtml);
+  const allErrors = [
+    ...coverCheck.errors,
+    ...interiorCheck.errors,
+    ...alternationErrors,
+    ...spreadTocErrors,
+  ];
 
   if (allErrors.length > 0) {
     for (const err of allErrors) console.error(`[build-print] ERROR: ${err}`);
@@ -2240,8 +2606,15 @@ function main() {
   }
 
   console.log(
-    `[build-print] HTML verified: Cover (${coverCheck.imgCount} imgs) | Interior (${totalPhysicalPages} physical pages, ${interiorCheck.imgCount} imgs, 0 broken, 0 raw markdown).`,
+    `[build-print] HTML verified: Cover (${coverCheck.imgCount} imgs) | Interior (${totalPhysicalPages} physical pages, ${interiorCheck.imgCount} imgs, ${facingSpreads.length} facing spreads, 0 broken, 0 raw markdown).`,
   );
+  for (const s of facingSpreads) {
+    const orient = s.photoOnLeft ? 'Photo Left (Verso) → Recipe Right (Recto)' : 'Recipe Left (Verso) ← Photo Right (Recto)';
+    const photosTag = s.photoCount > 1 ? ` [${s.photoCount} stacked photos]` : '';
+    console.log(
+      `  Spread ${s.spreadIndex + 1}: Phys ${s.leftPhysicalPage}–${s.rightPhysicalPage} | ${s.title}${photosTag} | ${orient} | TOC p.${String(s.recipePageNum).padStart(2, '0')}`,
+    );
+  }
 
   // Render PDFs via Headless Chrome
   console.log('[build-print] Rendering Lulu Cover PDF via headless Chrome...');
