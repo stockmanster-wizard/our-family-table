@@ -315,11 +315,18 @@ function extractAssetFilename(ref) {
   return path.basename(cleaned);
 }
 
-function resolvePrintAsset(assetRef, { preferCover = false } = {}) {
+function resolvePrintAsset(assetRef, { preferCover = false, preferStacked = false } = {}) {
   const filename = extractAssetFilename(assetRef);
   if (!filename || filename.toLowerCase().includes('placeholder')) return null;
 
   const base = filename.replace(/\.[^.]+$/, '');
+
+  if (preferStacked) {
+    const stackedJpg = `stacked_${base}.jpg`;
+    if (fs.existsSync(path.join(ASSETS_LULU_DIR, stackedJpg))) {
+      return `Assets_Lulu_300dpi/${stackedJpg}`;
+    }
+  }
 
   if (preferCover) {
     const coverJpg = `cover_${base}.jpg`;
@@ -698,11 +705,12 @@ function renderRecipeCompanionPhotoPage(doc, photoSide, memoryCaptions) {
 
   if (validPhotos.length >= 2) {
     const slotsHtml = validPhotos
-      .map(
-        (p) => `        <div class="stacked-photo-slot">
-          <img src="${escapeHtml(p.asset)}" alt="${escapeHtml(doc.title)}">
-        </div>`,
-      )
+      .map((p) => {
+        const stackedSrc = resolvePrintAsset(p.filename, { preferStacked: true }) || p.asset;
+        return `        <div class="stacked-photo-slot">
+          <img src="${escapeHtml(stackedSrc)}" alt="${escapeHtml(doc.title)}">
+        </div>`;
+      })
       .join('\n');
 
     return {
@@ -781,9 +789,12 @@ function renderPantryDocPage(doc, chapter) {
   const id = slugify(doc.title);
   const kicker = `${chapter.partNumber} · ${chapter.title}`;
   const mainSec = doc.sections.find((s) => !s.heading.toLowerCase().includes('memento'));
-  const photoHtml = doc.photoAsset
+  const pantryPhoto = doc.photoFilename
+    ? resolvePrintAsset(doc.photoFilename, { preferStacked: true }) || doc.photoAsset
+    : doc.photoAsset;
+  const photoHtml = pantryPhoto
     ? `<div class="photo-card pantry-large-photo">
-      <img src="${escapeHtml(doc.photoAsset)}" alt="${escapeHtml(doc.title)}">
+      <img src="${escapeHtml(pantryPhoto)}" alt="${escapeHtml(doc.title)}">
     </div>`
     : '';
 
@@ -912,7 +923,7 @@ function buildCoverHtml(overview) {
   }
 
   const backCards = overview.backCoverPhotos.slice(0, 4).map((ref) => {
-    const resolved = resolvePrintAsset(ref, { preferCover: true });
+    const resolved = resolvePrintAsset(ref, { preferStacked: true });
     if (!resolved) {
       throw new Error(`Back cover photo could not be resolved: ${ref}`);
     }
@@ -2104,7 +2115,7 @@ function buildInteriorHtml(overview, docsMap, memoryCaptions) {
     navChapters.push({ id: chapterId, label: `${chapter.partNumber}: ${chapter.title.split(/[,&]/)[0].trim()}` });
 
     // 1. Section Divider Page
-    const dividerPhoto = resolvePrintAsset(chapter.dividerPhoto);
+    const dividerPhoto = resolvePrintAsset(chapter.dividerPhoto, { preferCover: true });
     if (!dividerPhoto) {
       throw new Error(`Divider photo could not be resolved for ${chapter.partNumber}: ${chapter.dividerPhoto}`);
     }
