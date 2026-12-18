@@ -7,10 +7,11 @@ import {
   Sparkles,
   Utensils,
 } from 'lucide-react';
-import { assetUrl, type RecipeDoc, type WisdomSection } from '../types/cookbook';
+import { assetUrl, type CookbookOverview, type RecipeDoc, type WisdomSection } from '../types/cookbook';
 import { renderInlineMarkdown } from '../utils/markdownInline';
 
 interface WisdomHubProps {
+  overview: CookbookOverview;
   recipes: RecipeDoc[];
   tips: RecipeDoc[];
 }
@@ -24,7 +25,7 @@ function sectionIcon(heading: string) {
   return Sparkles;
 }
 
-export function WisdomHub({ recipes, tips }: WisdomHubProps) {
+export function WisdomHub({ overview, recipes, tips }: WisdomHubProps) {
   const wisdomDocs = useMemo(() => {
     const kitchenRules = tips.find((t) => t.filename.toLowerCase().includes('wisdom'));
     const pantryDoc = recipes.find((r) => r.filename.toLowerCase().includes('pantry'));
@@ -43,10 +44,19 @@ export function WisdomHub({ recipes, tips }: WisdomHubProps) {
     return list;
   }, [wisdomDocs]);
 
-  const sectionHeadings = useMemo(
-    () => ['All', ...combinedSections.map((entry) => entry.section.heading)],
-    [combinedSections],
-  );
+  const GLOSSARY_SECTION_LABEL = 'Kitchen Terms Translated';
+
+  const sectionHeadings = useMemo(() => {
+    const base = ['All', ...combinedSections.map((entry) => entry.section.heading)];
+    if (overview.glossary.length > 0) {
+      base.push(GLOSSARY_SECTION_LABEL);
+    }
+    return base;
+  }, [combinedSections, overview.glossary.length]);
+
+  const showGlossarySection =
+    overview.glossary.length > 0 &&
+    (selectedSection === 'All' || selectedSection === GLOSSARY_SECTION_LABEL);
 
   const visibleSections =
     selectedSection === 'All'
@@ -74,11 +84,11 @@ export function WisdomHub({ recipes, tips }: WisdomHubProps) {
         <div className="flex flex-col justify-center lg:col-span-7">
           <div className="inline-flex w-fit items-center gap-1.5 rounded-full bg-sage-light px-3 py-1 text-xs font-bold uppercase tracking-wider text-sage dark:bg-sage/25 dark:text-[#A8C89B]">
             <BookOpen className="h-3.5 w-3.5" />
-            <span>Dad&apos;s Kitchen Rules</span>
+            <span>{overview.wisdomBadge}</span>
           </div>
 
           <h1 className="mt-4 font-serif text-3xl font-bold text-espresso dark:text-[#FFF8EE] sm:text-4xl">
-            Kitchen Rules, Knife Hacks &amp; What to Keep on Hand
+            {overview.wisdomHeading}
           </h1>
 
           <p className="mt-3 font-editorial text-base italic leading-relaxed text-espresso-muted dark:text-[#CFC3B8] sm:text-lg">
@@ -189,6 +199,42 @@ export function WisdomHub({ recipes, tips }: WisdomHubProps) {
             </section>
           );
         })}
+
+        {showGlossarySection && (
+          <section className="space-y-4">
+            <div className="flex items-center justify-between gap-3 border-b border-paper-border pb-3 dark:border-charcoal-border">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sage-light text-sage dark:bg-sage/25 dark:text-[#A8C89B]">
+                  <BookOpen className="h-5 w-5" />
+                </span>
+                <div>
+                  <h2 className="font-serif text-2xl font-bold text-espresso dark:text-[#FFF8EE]">
+                    Kitchen Terms Translated
+                  </h2>
+                  <p className="text-xs text-espresso-soft dark:text-[#A5988C]">
+                    Plain-English guide to recipe lingo — also available as inline tooltips while cooking
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {overview.glossary.map((entry) => (
+                <article
+                  key={entry.term}
+                  className="rounded-2xl border border-paper-border bg-paper-card p-5 shadow-heirloom transition-all hover:border-terracotta/45 dark:border-charcoal-border dark:bg-charcoal-surface"
+                >
+                  <h3 className="font-serif text-lg font-bold text-terracotta dark:text-[#F09A79]">
+                    {entry.term}
+                  </h3>
+                  <p className="mt-1.5 font-editorial text-sm leading-relaxed text-espresso/90 dark:text-[#E2D7C8]">
+                    {entry.definition}
+                  </p>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );

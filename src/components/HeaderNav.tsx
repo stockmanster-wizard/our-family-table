@@ -2,6 +2,7 @@ import { BookOpen, Camera, Moon, Sun, UtensilsCrossed } from 'lucide-react';
 import type { ActiveTab } from '../types/cookbook';
 
 interface HeaderNavProps {
+  title?: string;
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
   darkMode: boolean;
@@ -10,6 +11,7 @@ interface HeaderNavProps {
 }
 
 export function HeaderNav({
+  title = 'Our Family Table',
   activeTab,
   onSelectTab,
   darkMode,
@@ -41,7 +43,7 @@ export function HeaderNav({
           </div>
           <div>
             <div className="font-serif text-lg font-bold tracking-tight text-espresso dark:text-[#FAF3E8] sm:text-xl">
-              Our Family Table
+              {title}
             </div>
             <div className="text-[11px] font-medium uppercase tracking-widest text-espresso-soft dark:text-[#A99B8E]">
               Family Cookbook

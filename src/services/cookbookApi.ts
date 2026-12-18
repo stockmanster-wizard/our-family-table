@@ -13,6 +13,7 @@ export async function fetchCookbook(): Promise<CookbookPayload> {
 
 function getPayloadSignature(payload: CookbookPayload): string {
   return JSON.stringify({
+    overview: payload.overview,
     recipes: payload.recipes,
     tips: payload.tips,
     assets: payload.assets,

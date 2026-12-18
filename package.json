@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "sync-cookbook": "node scripts/sync-cookbook.mjs",
+    "build-print": "node scripts/build-print-book.mjs",
     "build": "node scripts/sync-cookbook.mjs && tsc && vite build",
     "preview": "vite preview",
     "start": "vite preview --host 0.0.0.0"

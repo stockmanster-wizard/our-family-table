@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Camera, Heart, Search, X } from 'lucide-react';
-import { CATEGORIES, type RecipeDoc } from '../types/cookbook';
+import { BookHeart, Camera, Heart, Search, X } from 'lucide-react';
+import { assetUrl, CATEGORIES, type CookbookOverview, type RecipeDoc } from '../types/cookbook';
 import { getRecipeEffortBadge } from '../utils/stepHelper';
+import { LetterFromDadModal } from './LetterFromDadModal';
 import { RecipeCard } from './RecipeCard';
 
 interface RecipeBrowserProps {
+  overview: CookbookOverview;
   recipes: RecipeDoc[];
   onSelectRecipe: (recipe: RecipeDoc) => void;
   onOpenScrapbook?: () => void;
@@ -32,6 +34,7 @@ function matchesCategory(docCategory: string, selected: string): boolean {
 }
 
 export function RecipeBrowser({
+  overview,
   recipes,
   onSelectRecipe,
   onOpenScrapbook,
@@ -40,6 +43,10 @@ export function RecipeBrowser({
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [effortFilter, setEffortFilter] = useState<EffortFilter>('all');
   const [kidFavOnly, setKidFavOnly] = useState(false);
+  const [letterOpen, setLetterOpen] = useState(false);
+
+  const heroImageUrl =
+    assetUrl(overview.heroPhoto) ?? '/api/assets/dad-and-boys-kitchen-counter.png';
 
   const hasKidFavorites = useMemo(
     () => recipes.some((r) => r.kidFavorite.length > 0),
@@ -91,17 +98,27 @@ export function RecipeBrowser({
         <div className="grid grid-cols-1 items-center gap-6 sm:gap-8 lg:grid-cols-12">
           <div className="flex flex-col justify-center lg:col-span-7">
             <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-terracotta/25 bg-terracotta-light px-3 py-1 text-xs font-semibold uppercase tracking-widest text-terracotta dark:border-terracotta/35 dark:bg-terracotta/20 dark:text-[#F09A79]">
-              <span>Stockman Family Cookbook</span>
+              <span>{overview.kicker}</span>
             </div>
 
             <h1 className="mt-2.5 font-serif text-3xl font-bold leading-tight text-espresso dark:text-[#FFF8EE] sm:mt-4 sm:text-5xl">
-              Our Family Table
+              {overview.title}
             </h1>
 
             <p className="mt-2 font-editorial text-sm leading-relaxed text-espresso-muted dark:text-[#D5C9BD] sm:mt-3 sm:text-lg">
-              The meals you all grew up with, how to actually make them, and a few kitchen rules so
-              you don&apos;t burn the house down.
+              {overview.webIntro}
             </p>
+
+            <div className="mt-3 sm:mt-4">
+              <button
+                type="button"
+                onClick={() => setLetterOpen(true)}
+                className="inline-flex items-center gap-2 rounded-full border border-terracotta/35 bg-paper px-4 py-2 text-xs font-semibold text-terracotta shadow-sm transition-colors hover:border-terracotta hover:bg-terracotta hover:text-white dark:border-terracotta/45 dark:bg-charcoal dark:text-[#F09A79] dark:hover:bg-terracotta dark:hover:text-white sm:text-sm"
+              >
+                <BookHeart className="h-4 w-4 shrink-0" />
+                <span>Read Dad&apos;s Intro Note</span>
+              </button>
+            </div>
 
             {/* Instant Search Bar inside Hero */}
             <div className="mt-4 flex flex-col gap-2.5 sm:mt-6 sm:flex-row sm:items-center sm:gap-3">
@@ -153,7 +170,7 @@ export function RecipeBrowser({
               className="group relative block w-full overflow-hidden rounded-2xl border border-paper-border bg-paper-card p-2 text-left shadow-sm transition-transform hover:scale-[1.01] focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta dark:border-charcoal-border dark:bg-charcoal"
             >
               <img
-                src="/api/assets/dad-and-boys-kitchen-counter.png"
+                src={heroImageUrl}
                 alt="Dad and the kids gathered at the kitchen counter"
                 className="h-auto w-full rounded-xl object-contain"
               />
@@ -248,6 +265,13 @@ export function RecipeBrowser({
           ))}
         </div>
       )}
+      <LetterFromDadModal
+        open={letterOpen}
+        onClose={() => setLetterOpen(false)}
+        title={overview.title}
+        subtitle={overview.subtitle}
+        letter={overview.letterFromDad}
+      />
     </div>
   );
 }
