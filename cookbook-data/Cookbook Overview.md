@@ -1,21 +1,21 @@
 ---
-title: "Our Family Table"
-kicker: "Stockman Family Cookbook"
-subtitle: "Recipes, Kitchen Wisdom & Family Memories"
-web_intro: "The meals you all grew up with, how to actually make them, and a few kitchen rules so you don't burn the house down."
-cover_dedication: "Compiled with Love for My Kids"
-edition: "Christmas 2026"
-hero_photo: "Assets/dad-and-boys-kitchen-counter.png"
+title: Our Family Table
+kicker: Stockman Family Cookbook
+subtitle: Recipes, Kitchen Wisdom & Family Memories
+web_intro: Some of the dishes you grew up with plus some I'm handing down, how to actually make them, and a few kitchen rules so you don't burn the house down.
+cover_dedication: Compiled with Love for My Kids
+edition: Christmas 2026
+hero_photo: Assets/kitchen-celebration-toast-selfie.png
 back_cover_photos:
-  - "Assets/kitchen-action.png"
-  - "Assets/waffles-berry-pecan-breakfast.png"
-  - "Assets/boys-crepes-bathrobes.png"
-  - "Assets/boys-and-friends-dinner-table.png"
-wisdom_badge: "Dad's Kitchen Rules"
-wisdom_heading: "Kitchen Rules, Knife Hacks & What to Keep on Hand"
-scrapbook_badge: "Photo Scrapbook"
-scrapbook_heading: "Around the Table Over the Years"
-scrapbook_description: "Photos from the kitchen, birthday cakes, and family dinners over the years."
+  - Assets/kitchen-action.png
+  - Assets/waffles-berry-pecan-breakfast.png
+  - Assets/boys-crepes-bathrobes.png
+  - Assets/boys-and-friends-dinner-table.png
+wisdom_badge: Dad's Kitchen Rules
+wisdom_heading: Kitchen Rules, Knife Hacks & What to Keep on Hand
+scrapbook_badge: Photo Scrapbook
+scrapbook_heading: Around the Table Over the Years
+scrapbook_description: Photos from the kitchen, birthday cakes, and family dinners over the years.
 ---
 
 # Our Family Table
