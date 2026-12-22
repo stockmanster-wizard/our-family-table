@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Camera, UtensilsCrossed } from 'lucide-react';
+import { UtensilsCrossed } from 'lucide-react';
 import type { CookbookOverview, ScrapbookEntry } from '../types/cookbook';
 import { ScrapbookLightbox } from './ScrapbookLightbox';
 
@@ -54,8 +54,6 @@ function distributeToColumns(
   const columnHeights = new Array<number>(columnCount).fill(0);
 
   items.forEach((entry, originalIdx) => {
-    // Pick the shortest column so Card 1..N fill left-to-right on row 1
-    // and columns stay balanced using known intrinsic aspect ratios.
     let targetCol = 0;
     for (let c = 1; c < columnCount; c += 1) {
       if (columnHeights[c] < columnHeights[targetCol]) {
@@ -99,26 +97,25 @@ export function ScrapbookGallery({
   const memoryCount = useMemo(() => entries.filter((e) => e.kind === 'memory').length, [entries]);
 
   const filterButtons: Array<{ id: FilterMode; label: string }> = [
-    { id: 'all', label: `All Photos (${entries.length})` },
-    { id: 'dish', label: `The Food (${dishCount})` },
-    { id: 'memory', label: `Family & Friends (${memoryCount})` },
+    { id: 'all', label: `All photos (${entries.length})` },
+    { id: 'dish', label: `The food (${dishCount})` },
+    { id: 'memory', label: `Family & friends (${memoryCount})` },
   ];
 
   const activeEntry = activeIdx !== null ? filtered[activeIdx] : null;
 
   return (
-    <div className="space-y-8 pb-12">
-      {/* Header */}
-      <section className="flex flex-col justify-between gap-4 rounded-3xl border border-paper-border bg-paper-card p-6 shadow-heirloom dark:border-charcoal-border dark:bg-charcoal-surface sm:flex-row sm:items-end sm:p-8">
+    <div className="space-y-7 pb-12">
+      {/* Open-Parchment Editorial Header */}
+      <section className="flex flex-col justify-between gap-4 border-b border-paper-border pb-6 dark:border-charcoal-border sm:flex-row sm:items-end">
         <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-terracotta-light px-3 py-1 text-xs font-bold uppercase tracking-wider text-terracotta dark:bg-terracotta/25 dark:text-[#F09A79]">
-            <Camera className="h-3.5 w-3.5" />
-            <span>{overview.scrapbookBadge}</span>
-          </div>
-          <h1 className="mt-3 font-serif text-3xl font-bold text-espresso dark:text-[#FFF8EE] sm:text-4xl">
+          <p className="font-editorial text-sm italic text-terracotta dark:text-[#E59B84] sm:text-[15px]">
+            {overview.scrapbookBadge}
+          </p>
+          <h1 className="mt-1.5 font-serif text-3xl font-semibold tracking-tight text-espresso dark:text-[#FFF8EE] sm:text-4xl">
             {overview.scrapbookHeading}
           </h1>
-          <p className="mt-2 font-editorial text-sm text-espresso-muted dark:text-[#CFC3B8] sm:text-base">
+          <p className="mt-2 max-w-xl font-editorial text-sm text-espresso-muted dark:text-[#CFC3B8] sm:text-base">
             {overview.scrapbookDescription}
           </p>
         </div>
@@ -132,10 +129,11 @@ export function ScrapbookGallery({
                 setFilter(btn.id);
                 setActiveIdx(null);
               }}
-              className={`rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${
+              aria-pressed={filter === btn.id}
+              className={`min-h-[40px] rounded-full border px-4 text-xs font-semibold tabular-nums transition-colors sm:text-sm ${
                 filter === btn.id
-                  ? 'border-terracotta bg-terracotta text-white shadow-sm'
-                  : 'border-paper-border bg-paper-warm text-espresso-muted hover:border-terracotta/50 hover:text-espresso dark:border-charcoal-border dark:bg-charcoal-elevated dark:text-[#CFC3B8]'
+                  ? 'border-terracotta bg-terracotta text-white'
+                  : 'border-paper-border bg-paper-card text-espresso-muted hover:border-terracotta hover:text-espresso dark:border-charcoal-border dark:bg-charcoal-surface dark:text-[#CFC3B8] dark:hover:border-brass dark:hover:text-[#FAF5ED]'
               }`}
             >
               {btn.label}
@@ -144,10 +142,10 @@ export function ScrapbookGallery({
         </div>
       </section>
 
-      {/* Deterministic Masonry Columns with Pre-Sized Aspect Ratios */}
-      <div className="flex items-start gap-6">
+      {/* Deterministic Masonry Columns with Physical Print Mats */}
+      <div className="flex items-start gap-5">
         {columns.map((columnItems, colIdx) => (
-          <div key={colIdx} className="flex min-w-0 flex-1 flex-col gap-6">
+          <div key={colIdx} className="flex min-w-0 flex-1 flex-col gap-5">
             {columnItems.map(({ entry, originalIdx }) => {
               const imgWidth = entry.width > 0 ? entry.width : DEFAULT_WIDTH;
               const imgHeight = entry.height > 0 ? entry.height : DEFAULT_HEIGHT;
@@ -156,23 +154,21 @@ export function ScrapbookGallery({
                 <figure
                   key={entry.filename}
                   onClick={() => setActiveIdx(originalIdx)}
-                  className="group cursor-pointer overflow-hidden rounded-2xl border border-paper-border bg-paper-card shadow-heirloom transition-all hover:-translate-y-0.5 hover:border-terracotta/50 hover:shadow-heirloom-lg dark:border-charcoal-border dark:bg-charcoal-surface"
+                  className="print-photo-mat group cursor-pointer transition-colors hover:border-terracotta dark:hover:border-brass"
                 >
-                  <div className="photo-frame p-3">
-                    <img
-                      src={entry.url}
-                      alt={entry.caption || entry.linkedRecipes[0]?.title || 'Family kitchen photo'}
-                      width={imgWidth}
-                      height={imgHeight}
-                      style={{ aspectRatio: `${imgWidth} / ${imgHeight}` }}
-                      loading={originalIdx < 6 ? 'eager' : 'lazy'}
-                      decoding="async"
-                      className="block h-auto w-full rounded-xl bg-paper-warm/70 object-contain shadow-sm transition-transform duration-300 group-hover:scale-[1.015] dark:bg-charcoal-elevated/70"
-                    />
-                  </div>
+                  <img
+                    src={entry.url}
+                    alt={entry.caption || entry.linkedRecipes[0]?.title || 'Family kitchen photo'}
+                    width={imgWidth}
+                    height={imgHeight}
+                    style={{ aspectRatio: `${imgWidth} / ${imgHeight}` }}
+                    loading={originalIdx < 6 ? 'eager' : 'lazy'}
+                    decoding="async"
+                    className="block h-auto w-full rounded-[2px] bg-paper-warm/70 object-contain dark:bg-charcoal-elevated/70"
+                  />
 
                   {(Boolean(entry.caption) || entry.linkedRecipes.length > 0) && (
-                    <figcaption className="space-y-2.5 p-4">
+                    <figcaption className="space-y-2.5 px-1 pt-3 pb-1">
                       {Boolean(entry.caption) && (
                         <p className="font-editorial text-sm italic leading-relaxed text-espresso dark:text-[#EFE6DA]">
                           {entry.caption}
@@ -180,7 +176,7 @@ export function ScrapbookGallery({
                       )}
 
                       {entry.linkedRecipes.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 pt-1">
+                        <div className="flex flex-wrap gap-1.5">
                           {entry.linkedRecipes.map((link) => (
                             <button
                               key={link.filename}
@@ -189,9 +185,9 @@ export function ScrapbookGallery({
                                 e.stopPropagation();
                                 onOpenRecipeByFilename(link.filename, link.folder);
                               }}
-                              className="inline-flex items-center gap-1 rounded-full bg-sage-light px-2.5 py-0.5 text-[11px] font-semibold text-sage transition-colors hover:bg-sage hover:text-white dark:bg-sage/25 dark:text-[#A8C89B]"
+                              className="inline-flex min-h-[32px] items-center gap-1 rounded-full bg-sage-light px-3 py-1 text-xs font-semibold text-sage transition-colors hover:bg-sage hover:text-white dark:bg-sage/25 dark:text-[#A8C89B]"
                             >
-                              <UtensilsCrossed className="h-3 w-3" />
+                              <UtensilsCrossed className="h-3 w-3 shrink-0" aria-hidden="true" />
                               <span>{link.title}</span>
                             </button>
                           ))}

@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { BookHeart, X } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { X } from 'lucide-react';
 import type { LetterFromDad } from '../types/cookbook';
 import { renderInlineMarkdown } from '../utils/markdownInline';
 
@@ -18,13 +18,21 @@ export function LetterFromDadModal({
   subtitle,
   letter,
 }: LetterFromDadModalProps) {
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
     if (!open) return;
+    const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeBtnRef.current?.focus();
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      prevFocus?.focus();
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -39,23 +47,23 @@ export function LetterFromDadModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-paper-border bg-paper-card p-6 shadow-heirloom-lg dark:border-charcoal-border dark:bg-charcoal-surface sm:p-10"
+        className="relative max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-paper-border bg-paper-card p-6 shadow-heirloom-lg dark:border-charcoal-border dark:bg-charcoal-surface sm:p-10"
       >
         <button
+          ref={closeBtnRef}
           type="button"
           onClick={onClose}
           aria-label="Close letter"
-          className="absolute right-4 top-4 rounded-full border border-paper-border bg-paper p-2 text-espresso-muted transition-colors hover:border-terracotta/50 hover:text-terracotta dark:border-charcoal-border dark:bg-charcoal dark:text-[#CFC3B8]"
+          className="absolute right-4 top-4 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full border border-paper-border bg-paper text-espresso-muted transition-colors hover:border-terracotta hover:text-terracotta dark:border-charcoal-border dark:bg-charcoal dark:text-[#CFC3B8]"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
 
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-terracotta/25 bg-terracotta-light px-3 py-1 text-xs font-semibold uppercase tracking-widest text-terracotta dark:border-terracotta/35 dark:bg-terracotta/20 dark:text-[#F09A79]">
-          <BookHeart className="h-3.5 w-3.5" />
-          <span>Letter from Dad</span>
-        </div>
+        <p className="font-editorial text-sm italic text-terracotta dark:text-[#E59B84]">
+          Letter from Dad
+        </p>
 
-        <h2 className="mt-4 font-serif text-3xl font-bold text-espresso dark:text-[#FFF8EE]">
+        <h2 className="mt-1.5 font-serif text-3xl font-semibold text-espresso dark:text-[#FFF8EE]">
           {title}
         </h2>
         {subtitle && (
@@ -64,12 +72,12 @@ export function LetterFromDadModal({
           </p>
         )}
 
-        <div className="mt-6 space-y-4 rounded-2xl border border-paper-border border-l-4 border-l-terracotta bg-paper-warm/70 p-5 font-editorial text-base leading-relaxed text-espresso dark:border-charcoal-border dark:border-l-terracotta dark:bg-charcoal/70 dark:text-[#F0E6D8] sm:p-7 sm:text-lg">
+        <div className="mt-6 space-y-4 rounded-r-md border-l-[3px] border-l-brass bg-paper-warm p-5 font-editorial text-base leading-[1.68] text-espresso dark:bg-charcoal/80 dark:text-[#F0E6D8] sm:p-7 sm:text-lg">
           {letter.paragraphs.map((paragraph, idx) => (
             <p key={idx}>{renderInlineMarkdown(paragraph)}</p>
           ))}
           {letter.signoff && (
-            <p className="pt-2 text-right font-serif text-xl italic text-terracotta dark:text-[#F09A79]">
+            <p className="pt-2 text-right font-serif text-xl italic text-terracotta dark:text-[#E59B84]">
               {letter.signoff}
             </p>
           )}
