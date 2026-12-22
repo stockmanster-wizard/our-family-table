@@ -45,7 +45,7 @@ function GlossaryChip({ label, entry }: { label: string; entry: GlossaryEntry })
             setOpen(false);
           }
         }}
-        className="cursor-help border-b border-dotted border-terracotta font-medium text-inherit transition-colors hover:text-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta/60"
+        className="cursor-help border-b-[1.5px] border-dotted border-terracotta font-medium text-terracotta transition-colors hover:text-terracotta-hover focus:outline-none focus:ring-1 focus:ring-terracotta/60 dark:border-[#E59B84] dark:text-[#E59B84]"
       >
         {label}
       </span>
@@ -53,13 +53,13 @@ function GlossaryChip({ label, entry }: { label: string; entry: GlossaryEntry })
       {open && (
         <span
           role="tooltip"
-          className="fixed inset-x-4 bottom-6 z-[110] rounded-xl border border-terracotta/30 bg-paper-card p-3 text-left font-sans text-xs leading-relaxed text-espresso shadow-heirloom-lg dark:border-terracotta/40 dark:bg-charcoal-elevated dark:text-[#FAF3E8] sm:absolute sm:inset-x-auto sm:bottom-full sm:left-1/2 sm:mb-2 sm:w-64 sm:-translate-x-1/2"
+          className="fixed inset-x-4 bottom-6 z-[110] rounded-lg border border-paper-border border-t-[3px] border-t-brass bg-paper-card p-3.5 text-left font-sans text-xs leading-relaxed text-espresso shadow-heirloom-lg dark:border-charcoal-border dark:border-t-brass dark:bg-charcoal-elevated dark:text-[#FAF5ED] sm:absolute sm:inset-x-auto sm:bottom-full sm:left-1/2 sm:mb-2 sm:w-64 sm:-translate-x-1/2"
         >
-          <span className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-terracotta">
-            <BookOpen className="h-3 w-3 shrink-0" />
-            <span>What This Means</span>
+          <span className="mb-1 flex items-center gap-1.5 font-editorial text-xs italic text-terracotta dark:text-[#E59B84]">
+            <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Kitchen note</span>
           </span>
-          <span className="block font-serif text-sm font-bold text-espresso dark:text-[#FFF8EE]">
+          <span className="block font-serif text-sm font-semibold text-espresso dark:text-[#FFF8EE]">
             {entry.term}
           </span>
           <span className="mt-1 block text-espresso-muted dark:text-[#D5C9BD]">
@@ -142,10 +142,10 @@ function enrichPlainSegment(
             e.stopPropagation();
             onNavigateRecipe(kw);
           }}
-          className="mx-0.5 inline-flex items-center gap-0.5 rounded-full border border-terracotta/30 bg-terracotta-light/80 px-2 py-0.5 font-sans text-[0.85em] font-semibold text-terracotta transition-colors hover:bg-terracotta hover:text-white dark:border-terracotta/40 dark:bg-terracotta/20 dark:text-[#F09A79] dark:hover:bg-terracotta dark:hover:text-white"
+          className="mx-0.5 inline-flex items-center gap-0.5 rounded-full border border-terracotta/25 bg-terracotta-light px-2.5 py-0.5 font-sans text-xs font-semibold text-terracotta transition-colors hover:bg-terracotta hover:text-white dark:border-terracotta/40 dark:bg-terracotta/20 dark:text-[#E59B84] dark:hover:bg-terracotta dark:hover:text-white"
         >
           <span>{bestMatch.text}</span>
-          <ArrowUpRight className="h-3 w-3 shrink-0" />
+          <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden="true" />
         </button>,
       );
     } else if (bestMatch.glossary) {

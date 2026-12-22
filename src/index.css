@@ -3,27 +3,65 @@
 @tailwind utilities;
 
 @layer base {
-  html, body {
+  html,
+  body {
     overflow-x: hidden;
   }
 
   html {
     scroll-behavior: smooth;
-    font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   }
 
-  h1, h2, h3, .font-display {
-    font-family: 'Playfair Display', Lora, Georgia, serif;
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: 'Fraunces', Lora, Georgia, serif;
   }
+
+  button,
+  a,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+}
+
+@layer components {
+  /* Physical print photo mat — preserves natural aspect ratio without cropping */
+  .print-photo-mat {
+    @apply rounded-[4px] border border-paper-border bg-paper-card p-2.5 shadow-sm dark:border-charcoal-border dark:bg-charcoal-surface;
+  }
+}
+
+/* Ruled 4x6 kitchen index card for text-only heirloom recipes */
+.ruled-index-card {
+  background-color: #FFFDF9;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    #FFFDF9 0px,
+    #FFFDF9 27px,
+    rgba(198, 156, 83, 0.16) 28px
+  );
+}
+
+.dark .ruled-index-card {
+  background-color: #221E1B;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    #221E1B 0px,
+    #221E1B 27px,
+    rgba(198, 156, 83, 0.09) 28px
+  );
 }
 
 /* Archival heirloom photo frame — preserves aspect ratio without cropping */
 .photo-frame {
-  background: linear-gradient(145deg, #F3ECE1 0%, #ECE2D2 100%);
+  background: linear-gradient(145deg, #F3EADC 0%, #EBE0CF 100%);
 }
 
 .dark .photo-frame {
-  background: linear-gradient(145deg, #2A241F 0%, #201B17 100%);
+  background: linear-gradient(145deg, #26211D 0%, #1D1916 100%);
 }
 
 /* Subtle custom scrollbars */
@@ -37,10 +75,24 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(138, 121, 111, 0.35);
+  background: rgba(102, 88, 80, 0.35);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(184, 93, 59, 0.55);
+  background: rgba(122, 46, 34, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

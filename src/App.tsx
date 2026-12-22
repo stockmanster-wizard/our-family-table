@@ -103,10 +103,10 @@ export function App() {
         recipeCount={cookableRecipes.length}
       />
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-6xl px-4 py-7 sm:px-6 lg:px-8">
         {loading && !data ? (
           <div className="flex flex-col items-center justify-center py-28 text-center">
-            <RefreshCw className="h-8 w-8 animate-spin text-terracotta" />
+            <RefreshCw className="h-8 w-8 animate-spin text-terracotta" aria-hidden="true" />
             <p className="mt-4 font-serif text-xl font-semibold">
               Opening {cookbookTitle}...
             </p>
@@ -115,18 +115,18 @@ export function App() {
             </p>
           </div>
         ) : error && !data ? (
-          <div className="mx-auto max-w-lg rounded-3xl border border-terracotta/40 bg-paper-card p-8 text-center shadow-heirloom dark:bg-charcoal-surface">
-            <AlertCircle className="mx-auto h-10 w-10 text-terracotta" />
-            <h2 className="mt-4 font-serif text-2xl font-bold">
+          <div className="mx-auto max-w-lg rounded-xl border border-terracotta/40 bg-paper-card p-8 text-center shadow-heirloom dark:bg-charcoal-surface">
+            <AlertCircle className="mx-auto h-10 w-10 text-terracotta" aria-hidden="true" />
+            <h2 className="mt-4 font-serif text-2xl font-semibold">
               Unable to load the cookbook
             </h2>
             <p className="mt-2 text-sm text-espresso-muted dark:text-[#CFC3B8]">{error}</p>
             <button
               type="button"
               onClick={() => void reload()}
-              className="mt-5 rounded-full bg-terracotta px-5 py-2 text-sm font-semibold text-white hover:bg-terracotta-hover"
+              className="mt-5 min-h-[44px] rounded-full bg-terracotta px-5 text-sm font-semibold text-white hover:bg-terracotta-hover"
             >
-              Try Again
+              Try again
             </button>
           </div>
         ) : data ? (
@@ -159,7 +159,7 @@ export function App() {
         ) : null}
       </main>
 
-      <footer className="border-t border-paper-border/80 py-6 text-center text-xs text-espresso-soft dark:border-charcoal-border dark:text-[#96897E]">
+      <footer className="border-t border-paper-border py-6 text-center text-xs tabular-nums text-espresso-soft dark:border-charcoal-border dark:text-[#A5988C]">
         {cookbookTitle} · {cookableRecipes.length} family recipes and {data?.assets.length ?? 0}{' '}
         kitchen photos
       </footer>
