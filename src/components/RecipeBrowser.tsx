@@ -121,6 +121,8 @@ export function RecipeBrowser({
             <img
               src={heroImageUrl}
               alt="Dad and the kids gathered at the kitchen counter"
+              fetchPriority="high"
+              decoding="async"
               className="h-auto w-full rounded-[2px] object-contain"
             />
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs">

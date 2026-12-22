@@ -142,6 +142,7 @@ export function RecipeDetail({
                 <img
                   src={activePhotoUrl}
                   alt={recipe.title}
+                  decoding="async"
                   className="mx-auto max-h-[320px] w-auto max-w-full rounded-[2px] object-contain"
                 />
               </div>

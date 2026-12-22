@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle, CheckSquare, ChevronDown, ChevronLeft, ChevronRight,
-  ChevronUp, Lightbulb, ListChecks, Moon, Square, Sun, Timer, X,
+  ChevronUp, Lightbulb, ListChecks, Moon, Square, Sun, X,
 } from 'lucide-react';
 import type { RecipeDoc, ScaleMultiplier } from '../types/cookbook';
 import { useWakeLock } from '../services/useWakeLock';
 import { renderInlineMarkdown } from '../utils/markdownInline';
-import { buildIngredientStepMap, extractStepTimers, getStepIngredientsForRecipe } from '../utils/stepHelper';
-import { KitchenTimerWidget, type ExternalTimerTrigger } from './KitchenTimerWidget';
+import { buildIngredientStepMap, getStepIngredientsForRecipe } from '../utils/stepHelper';
+import { ActiveTimersBar, useCookTimers } from './KitchenTimerWidget';
 import { CookModeIngredientsDrawer } from './CookModeIngredientsDrawer';
 
 interface CookModeModalProps {
@@ -32,7 +32,7 @@ export function CookModeModal({
   const [showDrawer, setShowDrawer] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
   );
-  const [timerTrigger, setTimerTrigger] = useState<ExternalTimerTrigger | null>(null);
+  const { timers, startTimer, togglePause, addMinute, dismiss } = useCookTimers();
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const wakeLockActive = useWakeLock();
 
@@ -44,9 +44,10 @@ export function CookModeModal({
   const ingredientStepMap = useMemo(() => buildIngredientStepMap(allStepIngredients, steps), [allStepIngredients, steps]);
   const stepIngredients = allStepIngredients[stepIdx] ?? [];
   const activeStepNumber = activeStep?.number ?? stepIdx + 1;
-  const stepTimers = useMemo(
-    () => (activeStep ? extractStepTimers(`${activeStep.title ?? ''} ${activeStep.body}`) : []),
-    [activeStep],
+
+  const handleStartInlineTimer = useCallback(
+    (seconds: number, label: string) => startTimer(activeStepNumber, seconds, label),
+    [activeStepNumber, startTimer],
   );
 
   useEffect(() => {
@@ -193,25 +194,9 @@ export function CookModeModal({
 
                   <div className="mt-4 space-y-3 font-editorial text-lg leading-[1.68] text-espresso dark:text-[#F4ECE1] sm:text-xl">
                     {activeStep.body.split('\n').map((para, i) => (
-                      <p key={i}>{renderInlineMarkdown(para, onNavigateRecipe)}</p>
+                      <p key={i}>{renderInlineMarkdown(para, onNavigateRecipe, handleStartInlineTimer)}</p>
                     ))}
                   </div>
-
-                  {stepTimers.length > 0 && (
-                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-paper-border/80 pt-3.5 dark:border-charcoal-border">
-                      {stepTimers.map((t) => (
-                        <button
-                          key={t.seconds}
-                          type="button"
-                          onClick={() => setTimerTrigger((p) => ({ seconds: t.seconds, label: t.label, seq: (p?.seq ?? 0) + 1 }))}
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-terracotta/40 bg-terracotta-light px-3.5 text-xs font-semibold tabular-nums text-terracotta transition-colors hover:bg-terracotta hover:text-white dark:bg-terracotta/20 dark:text-[#E59B84] dark:hover:bg-terracotta dark:hover:text-white"
-                        >
-                          <Timer className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Start {t.label} timer</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
                 </div>
               ) : (
                 <p className="font-editorial text-xl text-espresso-muted">
@@ -244,9 +229,14 @@ export function CookModeModal({
           </div>
 
           <div className="shrink-0 border-t border-paper-border bg-paper-warm/90 px-3 pt-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] dark:border-charcoal-border dark:bg-charcoal-surface sm:px-8 sm:pt-3.5 sm:pb-[max(0.875rem,env(safe-area-inset-bottom))]">
-            <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-              <KitchenTimerWidget externalTrigger={timerTrigger} />
-              <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:gap-2.5">
+            <div className="mx-auto flex w-full max-w-3xl flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+              <ActiveTimersBar
+                timers={timers}
+                onTogglePause={togglePause}
+                onAddMinute={addMinute}
+                onDismiss={dismiss}
+              />
+              <div className="flex w-full shrink-0 items-center justify-end gap-2 sm:ml-auto sm:w-auto sm:gap-2.5">
                 <button
                   type="button"
                   disabled={stepIdx === 0}

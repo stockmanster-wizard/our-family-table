@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
-import { ArrowUpRight, BookOpen } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Timer } from 'lucide-react';
 import {
   getActiveGlossaryEntries,
   setActiveGlossary,
   type GlossaryEntry,
   type GlossaryInputEntry,
 } from './glossaryRegistry';
+import { findFirstTimeMatch } from './stepHelper';
 
 export { setActiveGlossary, type GlossaryInputEntry };
+export type StartTimerCallback = (seconds: number, label: string, rawText: string) => void;
 
 const CROSS_RECIPE_LINKS: Array<{ pattern: RegExp; targetKeyword: string }> = [
   { pattern: /\bMeatballs and Tomato Sauce\b/i, targetKeyword: 'Meatballs and Tomato Sauce' },
@@ -75,6 +77,7 @@ function enrichPlainSegment(
   segment: string,
   keyPrefix: string,
   onNavigateRecipe?: (titleKeyword: string) => void,
+  onStartTimer?: StartTimerCallback,
 ): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
   const activeGlossaryEntries = getActiveGlossaryEntries();
@@ -86,10 +89,26 @@ function enrichPlainSegment(
       index: number;
       length: number;
       text: string;
-      kind: 'recipe' | 'glossary';
+      kind: 'recipe' | 'glossary' | 'timer';
       targetKeyword?: string;
       glossary?: GlossaryEntry;
+      timerSeconds?: number;
+      timerLabel?: string;
     } | null = null;
+
+    if (onStartTimer) {
+      const tm = findFirstTimeMatch(remaining);
+      if (tm) {
+        bestMatch = {
+          index: tm.index,
+          length: tm.length,
+          text: tm.text,
+          kind: 'timer',
+          timerSeconds: tm.seconds,
+          timerLabel: tm.label,
+        };
+      }
+    }
 
     if (onNavigateRecipe) {
       for (const link of CROSS_RECIPE_LINKS) {
@@ -132,7 +151,26 @@ function enrichPlainSegment(
       );
     }
 
-    if (bestMatch.kind === 'recipe' && bestMatch.targetKeyword && onNavigateRecipe) {
+    if (bestMatch.kind === 'timer' && onStartTimer && bestMatch.timerSeconds && bestMatch.timerLabel) {
+      const secs = bestMatch.timerSeconds;
+      const lbl = bestMatch.timerLabel;
+      const raw = bestMatch.text;
+      nodes.push(
+        <button
+          key={`${keyPrefix}-${partIdx++}`}
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onStartTimer(secs, lbl, raw);
+          }}
+          title={`Start ${lbl} timer`}
+          className="mx-0.5 inline-flex items-baseline gap-1 rounded-md border border-terracotta/35 bg-terracotta-light/90 px-2 py-0.5 font-sans text-[0.86em] font-semibold tabular-nums text-terracotta transition-colors hover:bg-terracotta hover:text-white active:scale-[0.98] dark:border-terracotta/50 dark:bg-terracotta/25 dark:text-[#F0AD99] dark:hover:bg-terracotta dark:hover:text-white"
+        >
+          <Timer className="h-3.5 w-3.5 shrink-0 self-center" aria-hidden="true" />
+          <span>{raw}</span>
+        </button>,
+      );
+    } else if (bestMatch.kind === 'recipe' && bestMatch.targetKeyword && onNavigateRecipe) {
       const kw = bestMatch.targetKeyword;
       nodes.push(
         <button
@@ -166,31 +204,32 @@ function enrichPlainSegment(
 
 /**
  * Safe inline renderer for **bold**, *italic*, culinary glossary tooltips,
- * and clickable cross-recipe pill links.
+ * clickable cross-recipe pill links, and optional NYT-style inline step timers.
  */
 export function renderInlineMarkdown(
   text: string,
   onNavigateRecipe?: (titleKeyword: string) => void,
+  onStartTimer?: StartTimerCallback,
 ): React.ReactNode {
   const tokens = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
   return tokens.map((token, idx) => {
     if (token.startsWith('**') && token.endsWith('**') && token.length > 4) {
       return (
         <strong key={idx} className="font-semibold text-espresso dark:text-[#FFF8EE]">
-          {enrichPlainSegment(token.slice(2, -2), `b-${idx}`, onNavigateRecipe)}
+          {enrichPlainSegment(token.slice(2, -2), `b-${idx}`, onNavigateRecipe, onStartTimer)}
         </strong>
       );
     }
     if (token.startsWith('*') && token.endsWith('*') && token.length > 2) {
       return (
         <em key={idx} className="italic">
-          {enrichPlainSegment(token.slice(1, -1), `i-${idx}`, onNavigateRecipe)}
+          {enrichPlainSegment(token.slice(1, -1), `i-${idx}`, onNavigateRecipe, onStartTimer)}
         </em>
       );
     }
     return (
       <React.Fragment key={idx}>
-        {enrichPlainSegment(token, `p-${idx}`, onNavigateRecipe)}
+        {enrichPlainSegment(token, `p-${idx}`, onNavigateRecipe, onStartTimer)}
       </React.Fragment>
     );
   });
