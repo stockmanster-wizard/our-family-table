@@ -60,6 +60,39 @@ const COMPOUND_TIME_RE = new RegExp(
   'gi',
 );
 
+export interface InlineTimeMatch {
+  index: number;
+  length: number;
+  text: string;
+  seconds: number;
+  label: string;
+}
+
+export function findFirstTimeMatch(stepText: string): InlineTimeMatch | null {
+  COMPOUND_TIME_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = COMPOUND_TIME_RE.exec(stepText)) !== null) {
+    let seconds = 0;
+    if (match[1] && match[2]) {
+      seconds = Math.round(parseNum(match[1]) * 3600 + parseNum(match[2]) * 60);
+    } else if (match[3]) {
+      seconds = Math.round(parseNum(match[3]) * 3600);
+    } else if (match[4]) {
+      seconds = Math.round(parseNum(match[4]) * 60);
+    }
+    if (seconds >= 30) {
+      return {
+        index: match.index,
+        length: match[0].length,
+        text: match[0],
+        seconds,
+        label: formatTimerLabel(seconds),
+      };
+    }
+  }
+  return null;
+}
+
 export function extractStepTimers(stepText: string): StepTimerSuggestion[] {
   const results: StepTimerSuggestion[] = [];
   const seenSeconds = new Set<number>();

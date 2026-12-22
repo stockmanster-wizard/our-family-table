@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -7,6 +8,7 @@ const __dirname = path.dirname(__filename);
 
 const LOCAL_VAULT_ROOT = '/Users/davidstockman/Documents/Synced/Cookbook';
 const DEST_ROOT = path.resolve(__dirname, '..', 'cookbook-data');
+const WEB_ASSETS_DIR = path.join(DEST_ROOT, 'Assets-web');
 
 const SYNC_TARGETS = [
   { folder: 'Recipes', ext: '.md' },
@@ -123,6 +125,58 @@ function syncFolder(folder, ext) {
   return { total: srcEntries.length, copied, removed };
 }
 
+function buildWebpAssets() {
+  const assetsDir = path.join(DEST_ROOT, 'Assets');
+  if (!fs.existsSync(assetsDir)) return { total: 0, generated: 0, removed: 0 };
+  fs.mkdirSync(WEB_ASSETS_DIR, { recursive: true });
+
+  const pngFiles = fs
+    .readdirSync(assetsDir)
+    .filter((f) => !f.startsWith('.') && /\.(png|jpe?g)$/i.test(f))
+    .sort((a, b) => a.localeCompare(b));
+
+  const expectedWebps = new Set(pngFiles.map((f) => f.replace(/\.[^.]+$/, '.webp')));
+  const toConvert = [];
+
+  for (const file of pngFiles) {
+    const srcPath = path.join(assetsDir, file);
+    const webpName = file.replace(/\.[^.]+$/, '.webp');
+    const destPath = path.join(WEB_ASSETS_DIR, webpName);
+    const srcStat = fs.statSync(srcPath);
+    if (!fs.existsSync(destPath) || fs.statSync(destPath).mtimeMs < srcStat.mtimeMs) {
+      toConvert.push([srcPath, destPath]);
+    }
+  }
+
+  if (toConvert.length > 0) {
+    const pyScript = `
+import sys, json
+from PIL import Image, ImageOps
+pairs = json.loads(sys.argv[1])
+for src, dst in pairs:
+    with Image.open(src) as im:
+        im = ImageOps.exif_transpose(im)
+        if im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info):
+            im = im.convert("RGBA")
+        else:
+            im = im.convert("RGB")
+        im.thumbnail((1400, 1400), Image.Resampling.LANCZOS)
+        im.save(dst, "WEBP", quality=82, method=4)
+`;
+    execFileSync('python3', ['-c', pyScript, JSON.stringify(toConvert)], { stdio: 'inherit' });
+  }
+
+  let removed = 0;
+  for (const existing of fs.readdirSync(WEB_ASSETS_DIR)) {
+    if (!expectedWebps.has(existing)) {
+      fs.unlinkSync(path.join(WEB_ASSETS_DIR, existing));
+      removed += 1;
+    }
+  }
+
+  return { total: pngFiles.length, generated: toConvert.length, removed };
+}
+
 function main() {
   if (!fs.existsSync(LOCAL_VAULT_ROOT)) {
     console.log(
@@ -135,6 +189,9 @@ function main() {
     const stats = syncFolder(folder, ext);
     return `${folder}: ${stats.total} (${stats.copied} updated${stats.removed ? `, ${stats.removed} removed` : ''})`;
   });
+
+  const webpStats = buildWebpAssets();
+  summary.push(`Assets-web: ${webpStats.total} (${webpStats.generated} converted${webpStats.removed ? `, ${webpStats.removed} removed` : ''})`);
 
   for (const rootFile of SYNC_ROOT_FILES) {
     const stats = syncRootFile(rootFile);

@@ -27,6 +27,7 @@ const VAULT_ROOT = resolveVaultRoot();
 const RECIPES_DIR = path.join(VAULT_ROOT, 'Recipes');
 const TIPS_DIR = path.join(VAULT_ROOT, 'Tips');
 const ASSETS_DIR = path.join(VAULT_ROOT, 'Assets');
+const WEB_ASSETS_DIR = path.resolve(process.cwd(), 'cookbook-data', 'Assets-web');
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const MAX_COLLISION_SUFFIX = 100;
 
@@ -418,17 +419,44 @@ function attachCookbookMiddleware(
           return;
         }
 
-        const ext = path.extname(target).toLowerCase();
+        const acceptsWebp = String(req.headers.accept || '').includes('image/webp');
+        const webpCandidate = acceptsWebp
+          ? safeResolveInDir(WEB_ASSETS_DIR, filename.replace(/\.[^.]+$/, '.webp'))
+          : null;
+
+        let servePath = target;
+        let serveStat = stat;
+        let ext = path.extname(target).toLowerCase();
+
+        if (webpCandidate && fs.existsSync(webpCandidate)) {
+          const wStat = fs.statSync(webpCandidate);
+          if (wStat.isFile() && wStat.mtimeMs >= stat.mtimeMs - 1000) {
+            servePath = webpCandidate;
+            serveStat = wStat;
+            ext = '.webp';
+          }
+        }
+
+        const etag = `W/"${serveStat.size}-${Math.floor(serveStat.mtimeMs)}"`;
+        res.setHeader('Vary', 'Accept');
+        res.setHeader('ETag', etag);
+        res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+
+        if (req.headers['if-none-match'] === etag) {
+          res.statusCode = 304;
+          res.end();
+          return;
+        }
+
         const mime = IMAGE_MIME_TYPES[ext] || 'application/octet-stream';
         res.statusCode = 200;
         res.setHeader('Content-Type', mime);
-        res.setHeader('Content-Length', stat.size);
-        res.setHeader('Cache-Control', 'public, max-age=3600');
+        res.setHeader('Content-Length', serveStat.size);
         if (req.method === 'HEAD') {
           res.end();
           return;
         }
-        const stream = fs.createReadStream(target);
+        const stream = fs.createReadStream(servePath);
         stream.on('error', () => {
           if (!res.headersSent) {
             sendJson(res, 500, { error: 'Failed to read asset' });

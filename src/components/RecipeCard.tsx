@@ -47,6 +47,7 @@ export function RecipeCard({ recipe, onSelect }: RecipeCardProps) {
             src={imgSrc}
             alt={recipe.title}
             loading="lazy"
+            decoding="async"
             className="mx-auto max-h-56 w-auto max-w-full rounded-[3px] object-contain"
           />
           {isKidFav && (
