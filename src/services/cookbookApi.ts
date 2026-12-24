@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CookbookPayload } from '../types/cookbook';
+import { setAssetVersions, type CookbookPayload } from '../types/cookbook';
 
 const LIVE_POLL_INTERVAL_MS = 3000;
 
@@ -8,7 +8,9 @@ export async function fetchCookbook(): Promise<CookbookPayload> {
   if (!res.ok) {
     throw new Error(`Failed to load cookbook (${res.status})`);
   }
-  return (await res.json()) as CookbookPayload;
+  const payload = (await res.json()) as CookbookPayload;
+  setAssetVersions(payload.assetVersions);
+  return payload;
 }
 
 function getPayloadSignature(payload: CookbookPayload): string {

@@ -119,6 +119,7 @@ export interface CookbookPayload {
   recipes: RecipeDoc[];
   tips: RecipeDoc[];
   assets: string[];
+  assetVersions?: Record<string, string>;
   scrapbook: ScrapbookEntry[];
 }
 
@@ -146,8 +147,18 @@ export function isCookableRecipe(doc: RecipeDoc): boolean {
   return true;
 }
 
+let assetVersionsMap: Record<string, string> = {};
+
+export function setAssetVersions(versions?: Record<string, string>): void {
+  if (versions) {
+    assetVersionsMap = versions;
+  }
+}
+
 export function assetUrl(filename: string | null | undefined): string | null {
   if (!filename) return null;
   const clean = filename.replace(/^Assets\//i, '');
-  return `/api/assets/${encodeURIComponent(clean)}`;
+  const version = assetVersionsMap[clean];
+  const base = `/api/assets/${encodeURIComponent(clean)}`;
+  return version ? `${base}?v=${encodeURIComponent(version)}` : base;
 }

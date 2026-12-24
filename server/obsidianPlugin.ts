@@ -320,11 +320,14 @@ function buildScrapbook(
     const kind: 'dish' | 'memory' = memorySet.has(filename) && !isDirectDishPhoto ? 'memory' : linked.length > 0 && !memorySet.has(filename) ? 'dish' : memorySet.has(filename) ? 'memory' : 'dish';
 
     const caption = memoryCaption ?? '';
-    const { width, height } = getImageDimensions(path.join(ASSETS_DIR, filename));
+    const fullAssetPath = path.join(ASSETS_DIR, filename);
+    const { width, height } = getImageDimensions(fullAssetPath);
+    const stat = fs.statSync(fullAssetPath);
+    const version = `${stat.size}-${Math.floor(stat.mtimeMs)}`;
 
     return {
       filename,
-      url: `/api/assets/${encodeURIComponent(filename)}`,
+      url: `/api/assets/${encodeURIComponent(filename)}?v=${version}`,
       caption,
       kind,
       width,
@@ -345,6 +348,13 @@ function buildCookbookPayload() {
   const tips = readFolderDocs(TIPS_DIR, 'Tips', assetSet);
   const scrapbook = buildScrapbook(assets, recipes, tips);
   const overview = loadCookbookOverview(VAULT_ROOT);
+  const assetVersions: Record<string, string> = {};
+  for (const entry of scrapbook) {
+    const qIdx = entry.url.indexOf('?v=');
+    if (qIdx !== -1) {
+      assetVersions[entry.filename] = entry.url.slice(qIdx + 3);
+    }
+  }
 
   return {
     vaultPath: VAULT_ROOT,
@@ -353,6 +363,7 @@ function buildCookbookPayload() {
     recipes,
     tips,
     assets,
+    assetVersions,
     scrapbook,
   };
 }
